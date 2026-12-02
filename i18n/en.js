@@ -656,6 +656,16 @@ window.i18nStrings.en = {
       active:   'In progress',
       upcoming: 'Upcoming',
     },
+    calendar: {
+      heading:  'Calendar',
+      upcoming: 'Upcoming',
+      past:     'Past',
+      none:     'Nothing scheduled right now.',
+      meeting:  'Meeting',
+      deadline: 'Deadline',
+      join:     'Join meeting',
+      allDay:   'All day',
+    },
     reviews: {
       heading:         'For your review',
       status: {

@@ -239,6 +239,25 @@
   .ms-items.has-checks .is-prog .ck { stroke: var(--signal-bright); }
   .ms-items.has-checks .is-prog .ck circle { fill: var(--signal-bright); }
 
+  /* Calendar */
+  .cal { padding: 8px 24px 20px; }
+  .cal h3 { font-family: "JetBrains Mono", monospace; font-weight: 500; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute); margin: 16px 0 4px; }
+  .cal-row { display: grid; grid-template-columns: 76px 1fr; column-gap: 16px; padding: 12px 0; border-top: 1px solid var(--navy-line); }
+  .cal-row:first-of-type { border-top: 0; }
+  .cal-when { font-family: "JetBrains Mono", monospace; font-size: 13px; color: #fff; line-height: 1.4; }
+  .cal-when small { display: block; font-size: 11px; color: var(--ink-mute); }
+  .cal-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .cal-title { font-weight: 500; color: #fff; }
+  .cal-kind { font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--signal-bright); }
+  .cal-kind.is-deadline { color: #FFB86B; }
+  .cal-note { color: var(--ink-mute); font-size: 14px; margin-top: 2px; }
+  .cal-join { display: inline-block; margin-top: 6px; font-size: 13px; color: var(--signal-bright); text-decoration: underline; text-underline-offset: 3px; }
+  .cal-row.is-past .cal-title, .cal-row.is-past .cal-when { color: var(--ink-mute); }
+  .cal details summary { cursor: pointer; list-style: none; }
+  .cal details summary::-webkit-details-marker { display: none; }
+  .cal details summary h3 { display: inline-block; }
+  @media (max-width: 560px) { .cal { padding: 8px 16px 16px; } .cal-row { grid-template-columns: 64px 1fr; column-gap: 12px; } }
+
   .empty { padding: 28px 24px; color: var(--ink-mute); font-size: 15px; }
 
   /* Files */
@@ -453,6 +472,11 @@
       <div id="projects"></div>
     </section>
 
+    <section class="section" id="calendar-section" aria-labelledby="calendar-h" hidden>
+      <div class="sec-head"><h2 id="calendar-h" data-i18n="portal.calendar.heading">Calendar</h2></div>
+      <div class="card cal" id="calendar"></div>
+    </section>
+
     <section class="section" id="reviews-section" aria-labelledby="reviews-h" hidden>
       <div class="sec-head"><h2 id="reviews-h" data-i18n="portal.reviews.heading">For your review</h2></div>
       <div id="reviews"></div>
@@ -585,6 +609,7 @@
         render();
         show('portal');
         loadReviews();
+        loadCalendar();
       })
       .catch(function (err) {
         if (err && err.code === 401) {
@@ -604,6 +629,7 @@
     $('welcome-heading').textContent = t('portal.welcome.heading', { name: data.client.name });
     renderProjects();
     renderReviews();
+    renderCalendar();
     renderFiles();
   }
 
@@ -812,6 +838,60 @@
     var all = data ? data.delivered.concat(data.uploads) : [];
     for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
     return null;
+  }
+
+  /* ---------- Calendar (meetings and deadlines entered in the ASTRA-11 dashboard) ---------- */
+  var calendar = [];
+  function loadCalendar() {
+    return fetch(API + 'calendar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (json) { if (json && json.ok && Array.isArray(json.events)) { calendar = json.events; renderCalendar(); } })
+      .catch(function () {});
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function calRow(e, past) {
+    var row = el('div', 'cal-row' + (past ? ' is-past' : ''));
+    var when = el('div', 'cal-when');
+    var dt = new Date(e.date + 'T00:00:00');
+    when.textContent = isNaN(dt) ? e.date : new Intl.DateTimeFormat(lang(), { month: 'short', day: 'numeric' }).format(dt);
+    when.appendChild(el('small', '', e.time ? e.time : t('portal.calendar.allDay')));
+    row.appendChild(when);
+    var body = el('div');
+    var top = el('div', 'cal-top');
+    top.appendChild(el('span', 'cal-title', pick(e, 'title')));
+    top.appendChild(el('span', 'cal-kind' + (e.kind === 'deadline' ? ' is-deadline' : ''), t('portal.calendar.' + (e.kind === 'deadline' ? 'deadline' : 'meeting'))));
+    body.appendChild(top);
+    var note = pick(e, 'note');
+    if (note) body.appendChild(el('p', 'cal-note', note));
+    if (e.link_url && /^https:\/\//i.test(e.link_url) && !past) {
+      var a = el('a', 'cal-join', t('portal.calendar.join'));
+      a.href = e.link_url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      body.appendChild(a);
+    }
+    row.appendChild(body);
+    return row;
+  }
+  function renderCalendar() {
+    var sec = $('calendar-section'), root = $('calendar');
+    root.textContent = '';
+    if (!calendar.length) { sec.hidden = true; return; }
+    sec.hidden = false;
+    var today = todayStr();
+    var upcoming = calendar.filter(function (e) { return e.date >= today; });
+    var past = calendar.filter(function (e) { return e.date < today; }).reverse();
+    root.appendChild(el('h3', '', t('portal.calendar.upcoming')));
+    if (!upcoming.length) root.appendChild(el('p', 'cal-note', t('portal.calendar.none')));
+    upcoming.forEach(function (e) { root.appendChild(calRow(e, false)); });
+    if (past.length) {
+      var det = el('details');
+      var sum = el('summary'); sum.appendChild(el('h3', '', t('portal.calendar.past') + ' (' + past.length + ')'));
+      det.appendChild(sum);
+      past.forEach(function (e) { det.appendChild(calRow(e, true)); });
+      root.appendChild(det);
+    }
   }
 
   function loadReviews() {

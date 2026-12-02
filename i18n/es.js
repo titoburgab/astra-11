@@ -655,6 +655,16 @@ window.i18nStrings.es = {
       active:   'En curso',
       upcoming: 'Próximo',
     },
+    calendar: {
+      heading:  'Calendario',
+      upcoming: 'Próximos',
+      past:     'Pasados',
+      none:     'No hay nada programado por ahora.',
+      meeting:  'Reunión',
+      deadline: 'Fecha límite',
+      join:     'Unirse a la reunión',
+      allDay:   'Todo el día',
+    },
     reviews: {
       heading:         'Para tu revisión',
       status: {

@@ -231,6 +231,14 @@
   .ms-items li { position: relative; padding-left: 16px; color: var(--ink-mute); font-size: 14px; line-height: 1.5; }
   .ms-items li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 6px; height: 1px; background: var(--ink-mute); }
 
+  .ms-items.has-checks li { padding-left: 26px; }
+  .ms-items.has-checks li::before { display: none; }
+  .ms-items.has-checks .ck { position: absolute; left: 0; top: 0.28em; width: 16px; height: 16px; fill: none; stroke: var(--ink-mute); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ms-items.has-checks .is-done { color: var(--ink-mute); text-decoration: line-through; }
+  .ms-items.has-checks .is-done .ck { stroke: var(--ok); }
+  .ms-items.has-checks .is-prog .ck { stroke: var(--signal-bright); }
+  .ms-items.has-checks .is-prog .ck circle { fill: var(--signal-bright); }
+
   .empty { padding: 28px 24px; color: var(--ink-mute); font-size: 15px; }
 
   /* Files */
@@ -659,9 +667,9 @@
           if (note) {
             var lines = note.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
             if (lines.length > 1) {
-              var items = el('ul', 'ms-items');
-              lines.forEach(function (x) { items.appendChild(el('li', '', x)); });
-              body.appendChild(items);
+              body.appendChild(taskList(lines));
+            } else if (/^\[[x~ ]\]\s/.test(lines[0])) {
+              body.appendChild(taskList(lines));
             } else body.appendChild(el('p', 'ms-note', note));
           }
           li.appendChild(body);
@@ -672,6 +680,34 @@
       card.appendChild(ms);
       root.appendChild(card);
     });
+  }
+
+  // Task lines may start with "[x] " (done), "[~] " (in progress) or "[ ] " (to do): draw a checkbox.
+  function taskList(lines) {
+    var ul = el('ul', 'ms-items');
+    var NS = 'http://www.w3.org/2000/svg';
+    lines.forEach(function (x) {
+      var m = /^\[([x~ ])\]\s*(.*)$/.exec(x);
+      var li = el('li', m ? (m[1] === 'x' ? 'is-done' : m[1] === '~' ? 'is-prog' : '') : '');
+      if (m) {
+        ul.classList.add('has-checks');
+        var svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('class', 'ck'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+        var r = document.createElementNS(NS, 'rect');
+        r.setAttribute('x', '4'); r.setAttribute('y', '4'); r.setAttribute('width', '16'); r.setAttribute('height', '16'); r.setAttribute('rx', '3');
+        svg.appendChild(r);
+        if (m[1] === 'x') {
+          var pa = document.createElementNS(NS, 'path'); pa.setAttribute('d', 'M8 12.5l2.5 2.5 5-5.5'); svg.appendChild(pa);
+        } else if (m[1] === '~') {
+          var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '12'); c.setAttribute('cy', '12'); c.setAttribute('r', '2.5');
+          c.setAttribute('fill', 'currentColor'); c.setAttribute('stroke', 'none'); svg.appendChild(c);
+        }
+        li.appendChild(svg);
+        li.appendChild(document.createTextNode(m[2]));
+      } else li.textContent = x;
+      ul.appendChild(li);
+    });
+    return ul;
   }
 
   function fileRow(f, withDownload) {

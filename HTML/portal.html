@@ -857,7 +857,7 @@
     var when = el('div', 'cal-when');
     var dt = new Date(e.date + 'T00:00:00');
     when.textContent = isNaN(dt) ? e.date : new Intl.DateTimeFormat(lang(), { month: 'short', day: 'numeric' }).format(dt);
-    when.appendChild(el('small', '', e.time ? e.time : t('portal.calendar.allDay')));
+    when.appendChild(el('small', '', e.time ? e.time + ' ET' : t('portal.calendar.allDay'))); /* times are Miami (Eastern), as entered */
     row.appendChild(when);
     var body = el('div');
     var top = el('div', 'cal-top');
